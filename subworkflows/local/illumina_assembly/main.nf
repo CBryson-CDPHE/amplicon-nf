@@ -3,7 +3,7 @@ include { BWAMEM2_INDEX                                      } from '../../../mo
 include { SAMTOOLS_SORT                                      } from '../../../modules/nf-core/samtools/sort/main'
 include { SAMTOOLS_INDEX                                     } from '../../../modules/nf-core/samtools/index/main'
 include { TABIX_BGZIPTABIX                                   } from '../../../modules/nf-core/tabix/bgziptabix/main'
-include { TRIMMOMATIC                                        } from '../../../modules/nf-core/trimmomatic/main'
+include { FASTP                                              } from '../../../modules/nf-core/fastp/main'
 include { SAMTOOLS_FAIDX                                     } from '../../../modules/nf-core/samtools/faidx/main'
 include { FREEBAYES                                          } from '../../../modules/nf-core/freebayes/main'
 include { BCFTOOLS_NORM                                      } from '../../../modules/nf-core/bcftools/norm/main'
@@ -41,16 +41,22 @@ workflow ILLUMINA_ASSEMBLY {
 
     ch_reads_and_scheme = ARTIC_GET_SCHEME.out.reads_and_scheme.mix(ch_custom_scheme_input)
 
-    ch_trimmomatic_input = ch_reads_and_scheme.map { meta, fastq_1, fastq_2, _scheme_bed, _scheme_ref ->
+    ch_fastp_input = ch_reads_and_scheme.map { meta, fastq_1, fastq_2, _scheme_bed, _scheme_ref ->
         [meta, [fastq_1, fastq_2]]
     }
 
-    TRIMMOMATIC(ch_trimmomatic_input)
-    ch_versions = ch_versions.mix(TRIMMOMATIC.out.versions.first())
+    FASTP(
+        ch_fastp_input,
+        [],
+        [],
+        [],
+        []
+    )
+    ch_versions = ch_versions.mix(FASTP.out.versions.first())
 
-    ch_trimmed_fastq = TRIMMOMATIC.out.trimmed_reads
-        .map { meta, trimmed_fastq ->
-            [meta, trimmed_fastq[0], trimmed_fastq[1]]
+    ch_trimmed_fastq = FASTP.out.reads
+        .map { meta, reads ->
+            [meta, reads[0], reads[1]]
         }
         .join(
             ch_reads_and_scheme.map { meta, _fastq_1, _fastq_2, scheme_bed, scheme_ref ->
