@@ -1,18 +1,18 @@
 process ARTIC_GUPPYPLEX {
     tag "${meta.id}"
-    label 'process_single'
+    label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "${workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container
-        ? 'oras://community.wave.seqera.io/library/artic:1.8.5--d5026f87d9e1e6e6'
-        : 'community.wave.seqera.io/library/artic:1.8.5--fed9329dee39f489'}"
+    container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
+        ? 'oras://community.wave.seqera.io/library/artic:1.10.3--aa87beb2acab0fa4'
+        : 'artic/fieldbioinformatics:1.10.3'}"
 
     input:
     tuple val(meta), path(fastq_dir)
 
     output:
     tuple val(meta), path("*.fastq.gz"), emit: fastq
-    path "versions.yml", emit: versions
+    tuple val("${task.process}"), val('artic'), eval('artic -v 2>&1 | sed "s/^.*artic //; s/ .*$//"'), emit: versions_artic, topic: versions
 
     when:
     task.ext.when == null || task.ext.when
@@ -24,24 +24,16 @@ process ARTIC_GUPPYPLEX {
     artic \\
         guppyplex \\
         ${args} \\
+        --threads ${task.cpus} \\
         --directory ${fastq_dir} \\
         --output ${prefix}.fastq
 
     pigz -p ${task.cpus} *.fastq
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        artic: \$(artic -v 2>&1 | sed 's/^.*artic //; s/ .*\$//')
-    END_VERSIONS
     """
 
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
     echo '' | gzip > ${prefix}.fastq.gz
-
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        artic: \$(artic -v 2>&1 | sed 's/^.*artic //; s/ .*\$//')
-    END_VERSIONS
     """
 }
